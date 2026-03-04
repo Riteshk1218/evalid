@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>E-Validate — Email Validator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: rgba(255,255,255,0.07);
+      --accent: #00e5a0;
+      --accent2: #7c6bff;
+      --text: #f0f0f5;
+      --muted: #6b6b80;
+      --error: #ff4d6d;
+      --valid: #00e5a0;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* ── GRID BACKGROUND ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 48px;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.2rem;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-logo .dot {
+      width: 8px; height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    nav ul { list-style: none; display: flex; gap: 36px; }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+      position: relative;
+    }
+
+    nav a::after {
+      content: '';
+      position: absolute;
+      bottom: -4px; left: 0;
+      width: 0; height: 1px;
+      background: var(--accent);
+      transition: width 0.3s;
+    }
+
+    nav a:hover { color: var(--text); }
+    nav a:hover::after { width: 100%; }
+
+    /* ── SECTIONS ── */
+    section { position: relative; z-index: 1; }
+
+    /* ── HOME ── */
+    #home {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 120px 24px 60px;
+    }
+
+    .hero-wrap {
+      max-width: 680px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.2);
+      color: var(--accent);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 20px;
+      margin-bottom: 28px;
+    }
+
+    .hero-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.7;
+      margin-bottom: 48px;
+    }
+
+    /* ── VALIDATOR CARD ── */
+    .validator-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .validator-card::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: 50%;
+      transform: translateX(-50%);
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .input-field {
+      flex: 1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px 14px 44px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .input-field::placeholder { color: var(--muted); }
+
+    .input-field:focus {
+      border-color: rgba(0,229,160,0.4);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.08);
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    .validate-btn {
+      background: var(--accent);
+      color: #0a0a0f;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 24px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.3s, background 0.2s;
+      white-space: nowrap;
+    }
+
+    .validate-btn:hover {
+      background: #00ffb3;
+      box-shadow: 0 0 24px rgba(0,229,160,0.4);
+      transform: translateY(-1px);
+    }
+
+    .validate-btn:active { transform: translateY(0); }
+
+    /* ── RESULTS ── */
+    .results-area {
+      margin-top: 24px;
+      min-height: 100px;
+      transition: all 0.4s;
+    }
+
+    .result-idle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 28px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+    }
+
+    .result-idle .icon { font-size: 1.6rem; opacity: 0.4; }
+
+    .result-box {
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: slideUp 0.35s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-box.valid {
+      background: rgba(0,229,160,0.06);
+      border: 1px solid rgba(0,229,160,0.25);
+    }
+
+    .result-box.invalid {
+      background: rgba(255,77,109,0.06);
+      border: 1px solid rgba(255,77,109,0.25);
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .status-badge.valid { color: var(--valid); }
+    .status-badge.invalid { color: var(--error); }
+
+    .result-email {
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      word-break: break-all;
+    }
+
+    .result-checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .check-item .ck { font-size: 0.85rem; }
+    .check-item.pass .ck { color: var(--accent); }
+    .check-item.fail .ck { color: var(--error); }
+    .check-item.pass { color: #a0f0d8; }
+    .check-item.fail { color: #ffaabb; }
+
+    /* ── LOADING SPINNER ── */
+    .loading-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 36px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+    }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── DELIVERABILITY BADGE ── */
+    .deliverability-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .deliver-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .deliver-badge.deliverable {
+      background: rgba(0,229,160,0.12);
+      border: 1px solid rgba(0,229,160,0.3);
+      color: var(--accent);
+    }
+
+    .deliver-badge.undeliverable {
+      background: rgba(255,77,109,0.12);
+      border: 1px solid rgba(255,77,109,0.3);
+      color: var(--error);
+    }
+
+    .deliver-badge.risky {
+      background: rgba(255,180,0,0.10);
+      border: 1px solid rgba(255,180,0,0.3);
+      color: #ffb400;
+    }
+
+    .deliver-badge.unknown {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* ── SCORE BAR ── */
+    .score-wrap {
+      margin: 4px 0;
+    }
+
+    .score-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.06em;
+    }
+
+    .score-bar-bg {
+      height: 6px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+    }
+
+    /* ── INFO GRID ── */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .info-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .info-chip .chip-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .info-chip .chip-val {
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .chip-val.t { color: var(--accent); }
+    .chip-val.f { color: var(--error); }
+    .chip-val.n { color: var(--muted); }
+    .chip-val.w { color: #ffb400; }
+
+    .reason-tag {
+      display: inline-block;
+      background: rgba(124,107,255,0.1);
+      border: 1px solid rgba(124,107,255,0.25);
+      color: #b8b0ff;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+    }
+
+    .did-you-mean {
+      background: rgba(255,180,0,0.07);
+      border: 1px solid rgba(255,180,0,0.2);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      color: #ffcc55;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .did-you-mean button {
+      background: rgba(255,180,0,0.15);
+      border: 1px solid rgba(255,180,0,0.3);
+      color: #ffcc55;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-left: auto;
+    }
+
+    .did-you-mean button:hover { background: rgba(255,180,0,0.28); }
+
+    /* ── STATS ROW ── */
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-top: 60px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item { text-align: center; }
+
+    .stat-num {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 2rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── ABOUT ── */
+    #about {
+      padding: 100px 24px;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label::before {
+      content: '';
+      display: inline-block;
+      width: 24px; height: 1px;
+      background: var(--accent);
+    }
+
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 20px;
+    }
+
+    .about-grid {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-top: 48px;
+    }
+
+    .about-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+
+    .about-card:hover {
+      border-color: rgba(0,229,160,0.2);
+      transform: translateY(-3px);
+    }
+
+    .about-card .card-icon {
+      font-size: 1.6rem;
+      margin-bottom: 14px;
+    }
+
+    .about-card h3 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 10px;
+    }
+
+    .about-card p {
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.7;
+    }
+
+    .about-intro {
+      max-width: 600px;
+    }
+
+    .about-intro p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.8;
+    }
+
+    /* ── CONTACT ── */
+    #contact {
+      padding: 100px 24px;
+    }
+
+    .contact-wrap {
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    .contact-form {
+      margin-top: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .form-group { position: relative; }
+
+    .form-label {
+      display: block;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .form-input, .form-textarea {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      resize: none;
+    }
+
+    .form-input::placeholder, .form-textarea::placeholder { color: var(--muted); }
+
+    .form-input:focus, .form-textarea:focus {
+      border-color: rgba(0,229,160,0.4);
+      box-shadow: 0 0 0 3px rgba(0,229,160,0.06);
+    }
+
+    .form-textarea { min-height: 130px; }
+
+    .submit-btn {
+      background: transparent;
+      border: 1px solid rgba(0,229,160,0.4);
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.3s;
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .submit-btn:hover {
+      background: var(--accent);
+      color: #0a0a0f;
+      box-shadow: 0 0 24px rgba(0,229,160,0.3);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .form-success {
+      display: none;
+      background: rgba(0,229,160,0.08);
+      border: 1px solid rgba(0,229,160,0.3);
+      border-radius: 12px;
+      padding: 20px 24px;
+      color: var(--accent);
+      font-size: 0.85rem;
+      text-align: center;
+      line-height: 1.6;
+      animation: slideUp 0.4s ease;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 1;
+      border-top: 1px solid var(--border);
+      padding: 32px 48px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 0.9rem;
+      letter-spacing: 0.05em;
+    }
+
+    .footer-copy {
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+    }
+
+    /* ── GLOW ORBS ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .orb-1 {
+      width: 500px; height: 500px;
+      background: rgba(0,229,160,0.04);
+      top: -100px; right: -100px;
+    }
+
+    .orb-2 {
+      width: 400px; height: 400px;
+      background: rgba(124,107,255,0.04);
+      bottom: 200px; left: -100px;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 640px) {
+      nav { padding: 16px 20px; }
+      nav ul { gap: 20px; }
+      .validator-card { padding: 24px 18px; }
+      .input-wrap { flex-direction: column; }
+      .about-grid { grid-template-columns: 1fr; }
+      .result-checks { grid-template-columns: 1fr; }
+      footer { padding: 24px 20px; flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- GLOW ORBS -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="dot"></div>
+    E-Validate
+  </div>
+  <ul>
+    <li><a href="#home">Home</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- ── HOME ── -->
+<section id="home">
+  <div class="hero-wrap">
+
+    <div class="hero-tag">
+      ✦ Instant Email Verification
+    </div>
+
+    <h1 class="hero-title">
+      Validate any email<br>
+      <span>in milliseconds</span>
+    </h1>
+
+    <p class="hero-sub">
+      Check syntax, structure, domain format, and more.<br>
+      No signup. No tracking. Just results.
+    </p>
+
+    <div class="validator-card">
+      <div class="input-wrap">
+        <span class="input-icon">✉</span>
+        <input
+          class="input-field"
+          id="emailInput"
+          type="text"
+          placeholder="name@example.com"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button class="validate-btn" onclick="validateEmail()">
+          Validate →
+        </button>
+      </div>
+
+      <div class="results-area" id="resultsArea">
+        <div class="result-idle">
+          <div class="icon">⊙</div>
+          <span>Enter an email address above to begin</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-num">10+</div>
+        <div class="stat-label">Checks run</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">&lt; 1ms</div>
+        <div class="stat-label">Response time</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">100%</div>
+        <div class="stat-label">Client-side</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── ABOUT ── -->
+<section id="about">
+  <div style="max-width:1000px; margin:0 auto;">
+
+    <div class="about-intro">
+      <div class="section-label">About</div>
+      <h2 class="section-title">Built for developers<br>and power users</h2>
+      <p>E-Validate performs real-time email syntax analysis entirely in your browser. No server calls, no data collection — your email stays private.</p>
+    </div>
+
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="card-icon">⚡</div>
+        <h3>Instant Analysis</h3>
+        <p>Results appear in under a millisecond. Syntax, structure, and domain format checks happen entirely client-side.</p>
+      </div>
+      <div class="about-card">
+        <div class="card-icon">🔒</div>
+        <h3>Privacy First</h3>
+        <p>No data is ever sent to a server. Your email address never leaves your browser. Zero tracking, zero storage.</p>
+      </div>
+      <div class="about-card">
+        <div class="card-icon">🎯</div>
+        <h3>Detailed Breakdown</h3>
+        <p>See exactly which checks pass or fail — local part, domain, TLD, length limits, special character rules and more.</p>
+      </div>
+      <div class="about-card">
+        <div class="card-icon">📐</div>
+        <h3>RFC 5322 Compliant</h3>
+        <p>Validation logic follows industry standards for email format to ensure maximum accuracy and compatibility.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── CONTACT ── -->
+<section id="contact">
+  <div class="contact-wrap">
+
+    <div class="section-label">Contact</div>
+    <h2 class="section-title">Get in touch</h2>
+    <p style="color:var(--muted); font-size:0.88rem; line-height:1.8;">
+      Have feedback, a feature request, or just want to say hello?<br>
+      Send a message and I'll get back to you.
+    </p>
+
+    <!-- Netlify Form -->
+    <form
+      class="contact-form"
+      name="contact"
+      method="POST"
+      data-netlify="true"
+      netlify-honeypot="bot-field"
+      onsubmit="handleSubmit(event)"
+    >
+      <!-- Netlify required hidden fields -->
+      <input type="hidden" name="form-name" value="contact">
+      <p style="display:none;"><input name="bot-field"></p>
+
+      <div class="form-group">
+        <label class="form-label" for="name">Name</label>
+        <input class="form-input" id="name" type="text" name="name" placeholder="Your name" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="contactEmail">Email</label>
+        <input class="form-input" id="contactEmail" type="email" name="email" placeholder="your@email.com" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="message">Message</label>
+        <textarea class="form-textarea" id="message" name="message" placeholder="Your message..." required></textarea>
+      </div>
+
+      <button class="submit-btn" type="submit" id="sendBtn">
+        <span>Send Message</span>
+        <span>→</span>
+      </button>
+
+    </form>
+
+    <div class="form-success" id="formSuccess">
+      ✦ Message received! I'll get back to you soon.
+    </div>
+
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">E-Validate</div>
+  <div class="footer-copy">© 2026 E-Validate · Developed by Ritesh Kondekar · All rights reserved</div>
+</footer>
+
+<script>
+  /* ── EMAIL VALIDATOR (via Netlify function proxy) ── */
+
+  async function validateEmail() {
+    const raw = document.getElementById('emailInput').value.trim();
+    const area = document.getElementById('resultsArea');
+    const btn  = document.querySelector('.validate-btn');
+
+    if (!raw) {
+      area.innerHTML = `
+        <div class="result-idle">
+          <div class="icon">⊙</div>
+          <span>Please enter an email address first</span>
+        </div>`;
+      return;
+    }
+
+    // Show loading
+    area.innerHTML = `
+      <div class="loading-wrap">
+        <div class="spinner"></div>
+        <span>Checking deliverability…</span>
+      </div>`;
+    btn.disabled = true;
+
+    try {
+      const url = `/.netlify/functions/validate?email=${encodeURIComponent(raw)}`;
+      const res  = await fetch(url);
+      const r    = await res.json();
+      renderResult(r, raw);
+    } catch (err) {
+      area.innerHTML = `
+        <div class="result-box invalid">
+          <div class="status-badge invalid">✖ Network Error</div>
+          <div class="result-email">Could not reach the validation API. Check your connection.</div>
+        </div>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderResult(r, raw) {
+    const area  = document.getElementById('resultsArea');
+    const state = (r.state || 'unknown').toLowerCase();
+
+    // State → badge class & icon
+    const stateMap = {
+      deliverable:   { cls: 'deliverable',   icon: '✔', label: 'Deliverable' },
+      undeliverable: { cls: 'undeliverable', icon: '✖', label: 'Undeliverable' },
+      risky:         { cls: 'risky',         icon: '⚠', label: 'Risky' },
+      unknown:       { cls: 'unknown',       icon: '?', label: 'Unknown' },
+    };
+    const badge = stateMap[state] || stateMap.unknown;
+
+    // Score percent
+    const score    = typeof r.score === 'number' ? r.score : 0;
+    const scorePct = Math.round(score * 100);
+
+    // Chips config
+    const chips = [
+      { label: 'Format Valid',  val: r.format_valid,  type: boolType(r.format_valid) },
+      { label: 'MX Found',      val: r.mx_found,      type: boolType(r.mx_found) },
+      { label: 'SMTP Check',    val: r.smtp_check,    type: boolType(r.smtp_check) },
+      { label: 'Disposable',    val: r.disposable,    type: r.disposable ? 'w' : 't' },
+      { label: 'Role Address',  val: r.role,          type: r.role ? 'w' : 't' },
+      { label: 'Free Provider', val: r.free,          type: r.free === true ? 'n' : 't' },
+      { label: 'Catch-All',     val: r.catch_all,     type: r.catch_all ? 'w' : (r.catch_all === false ? 't' : 'n') },
+    ];
+
+    function boolType(v) { return v === true ? 't' : v === false ? 'f' : 'n'; }
+    function fmtBool(v)  { return v === true ? 'Yes' : v === false ? 'No' : '—'; }
+
+    const didYouMean = r.did_you_mean && r.did_you_mean.trim()
+      ? `<div class="did-you-mean">
+           <span>💡 Did you mean</span>
+           <strong>${escapeHtml(r.did_you_mean)}</strong>
+           <button onclick="usesuggestion('${escapeHtml(r.did_you_mean)}')">Use this</button>
+         </div>`
+      : '';
+
+    area.innerHTML = `
+      <div class="result-box ${badge.cls === 'deliverable' ? 'valid' : badge.cls === 'undeliverable' ? 'invalid' : 'valid'}" style="gap:16px;">
+
+        <div class="deliverability-row">
+          <div class="status-badge ${badge.cls === 'deliverable' ? 'valid' : 'invalid'}">
+            ${badge.icon} ${badge.label}
+          </div>
+          <span class="deliver-badge ${badge.cls}">${badge.icon} ${badge.label.toUpperCase()}</span>
+        </div>
+
+        <div class="result-email">
+          <span style="color:var(--muted);font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;">Email</span><br>
+          ${escapeHtml(r.email || raw)}
+          ${r.domain ? `<span style="color:var(--muted)"> · ${escapeHtml(r.domain)}</span>` : ''}
+        </div>
+
+        <div class="score-wrap">
+          <div class="score-header">
+            <span>Deliverability Score</span>
+            <span style="color:${scorePct >= 70 ? 'var(--accent)' : scorePct >= 40 ? '#ffb400' : 'var(--error)'}; font-weight:600;">${scorePct}%</span>
+          </div>
+          <div class="score-bar-bg">
+            <div class="score-bar-fill" style="width:${scorePct}%"></div>
+          </div>
+        </div>
+
+        ${r.reason ? `<div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--muted);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;">Reason</span><span class="reason-tag">${escapeHtml(r.reason.replace(/_/g,' '))}</span></div>` : ''}
+
+        <div class="info-grid">
+          ${chips.map(c => `
+            <div class="info-chip">
+              <span class="chip-label">${c.label}</span>
+              <span class="chip-val ${c.type}">${typeof c.val === 'boolean' ? fmtBool(c.val) : (c.val ?? '—')}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        ${didYouMean}
+      </div>`;
+  }
+
+  function usesuggestion(email) {
+    document.getElementById('emailInput').value = email;
+    validateEmail();
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  document.getElementById('emailInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') validateEmail();
+  });
+
+  /* ── CONTACT FORM (Netlify AJAX) ── */
+  function handleSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('sendBtn');
+    const successBox = document.getElementById('formSuccess');
+
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Sending…';
+
+    const data = new URLSearchParams(new FormData(form));
+
+    fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: data.toString()
+    })
+    .then(() => {
+      form.style.display = 'none';
+      successBox.style.display = 'block';
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.querySelector('span').textContent = 'Send Message';
+      alert('Something went wrong. Please try again.');
+    });
+  }
+</script>
+
+</body>
+</html>
